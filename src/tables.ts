@@ -380,16 +380,33 @@ export function buildAllTables(log: (msg: string) => void): AllTables {
   }
   lap("exP1-bfs8");
 
-  // ------------------------------------------------- exP1 second pass: DROPPED
-  // (speed round 2026-12-01, Variant C). The old second pass expanded the
-  // 7,950,748 depth-8 states to mark exact distance 9 (3.23s of build).
-  // Dropping it: every still-unreached slot (255) is stored as 9 instead
-  // of 10. That is still ADMISSIBLE as a lower bound (every unreached
-  // state is at true distance >= 9), only weaker for the ~80M states at
-  // distance >= 10, which now read 9 instead of 10. The P1 search may
-  // explore more nodes at its deepest level, but it can never miss a
-  // solution. Build saving: 3.23s. Search cost: measured on practice +
-  // 8 fresh sets (see REPORT.md); reverted if nodes blow up.
+  // ------------------------------------------------- exP1 second pass: RESTORED (research)
+  // Expand every depth-8 state; any still-unreached neighbor is at exact
+  // distance 9. Single left-to-right scan is safe: we only expand slots
+  // whose CURRENT value is 8, and we only write 9, so a slot written 9
+  // is never expanded later in this pass.
+  log("exP1 second pass (mark exact distance 9)...");
+  let exP1Nine = 0;
+  for (let idx = 0; idx < EX_N; idx++) {
+    if (exP1[idx] !== 8) continue;
+    const o = (idx / N_TWIST) | 0;
+    const tw = idx - o * N_TWIST;
+    const base = o * 18;
+    const twBase = tw * 288;
+    for (let m = 0; m < 18; m++) {
+      const packed = transFS[base + m];
+      const o2 = packed >> 4;
+      const s = packed & 15;
+      let tw2 = twMS[twBase + m * 16 + s];
+      const fold = foldsFS[o2];
+      if (fold) tw2 = fold[tw2];
+      const idx2 = o2 * N_TWIST + tw2;
+      if (exP1[idx2] === 255) {
+        exP1[idx2] = 9;
+        exP1Nine++;
+      }
+    }
+  }
   lap("exP1-second-pass");
   // Stabilizer fill (plongnb convention). A folded state (orbit o,
   // canonical twist) denotes a whole D4h orbit of unfolded states, so
@@ -525,11 +542,10 @@ export function buildAllTables(log: (msg: string) => void): AllTables {
     let tw = conj.twC[twist * 16 + s];
     const fold = foldsFS[o];
     if (fold) tw = fold[tw];
-    // Lazy 255 -> 9 (Variant D): unreached slots are stored as 255 and
-    // read as 9 (true distance >= 9 -- admissible lower bound). The
-    // conversion pass was dropped to save ~1.1s of build; see above.
+    // Lazy 255 -> 10 (research, second pass restored): after the second
+    // pass every unreached slot is at true distance >= 10.
     const v = exP1[o * N_TWIST + tw];
-    return v === 255 ? 9 : v;
+    return v === 255 ? 10 : v;
   };
   const cornerLookup = (twist: number, cp: number): number => {
     const c = cpOrbit.canon[cp];
