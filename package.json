@@ -1,0 +1,9 @@
+{
+  "name": "rubik-ida-new",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Woewen",
+  "license": "MIT",
+  "description": "From-scratch Rubik's cube IDA* solver foundation (model, coordinates, symmetry folding, pruning tables). No search yet."
+}
